@@ -15,6 +15,13 @@
   operators in one call made
   [`eval_code()`](https://pharmaverse.github.io/teal.code/reference/eval_code.md)
   fail ([\#251](https://github.com/pharmaverse/teal.code/issues/251)).
+- [`get_warnings()`](https://pharmaverse.github.io/teal.code/reference/get_warnings.md)
+  and
+  [`get_messages()`](https://pharmaverse.github.io/teal.code/reference/get_messages.md)
+  now list each warning or message separately when calls emit different
+  numbers of them. Previously the output showed deparsed R code such as
+  `c("> w1 ...", "> w2 ...")`
+  ([\#306](https://github.com/pharmaverse/teal.code/issues/306)).
 
 #### Miscellaneous
 
