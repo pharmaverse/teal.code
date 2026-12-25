@@ -279,3 +279,29 @@ describe("get_code with subsetting", {
     expect_equal(get_code(data, names = "x"), code_source)
   })
 })
+
+testthat::describe("get_children", {
+  # recursive version used before the parse data was indexed once; get_children() must return the same
+  get_children_recursive <- function(pd, parent) {
+    children <- pd[abs(pd$parent) == parent, ]
+    if (nrow(children) == 0) {
+      return(NULL)
+    }
+    if (parent > 0) {
+      do.call(rbind, c(list(children), lapply(children$id, get_children_recursive, pd = pd)))
+    }
+  }
+  code <- "a <- 1 # comment\nb <- function(x) { y <- x + a; if (y > 1) y else -y } |> identity()\nc <- b(a)"
+  pd <- utils::getParseData(parse(text = code, keep.source = TRUE))
+
+  it("returns the same rows, in the same order, as a recursive search", {
+    for (id in pd$id) {
+      testthat::expect_identical(get_children(pd, id), get_children_recursive(pd, id))
+    }
+  })
+
+  it("returns NULL for parent 0 and for a node without children", {
+    testthat::expect_null(get_children(pd, 0))
+    testthat::expect_null(get_children(pd, pd$id[pd$terminal][1]))
+  })
+})
