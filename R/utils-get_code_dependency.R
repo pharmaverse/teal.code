@@ -94,12 +94,14 @@ find_call <- function(call_pd, text) {
 #' @keywords internal
 #' @noRd
 extract_calls <- function(pd) {
+  subtree_rows <- pd_subtree_rows(pd) # index the parse data once, not once per call
   calls <- lapply(
     pd[pd$parent == 0 & (pd$token != "COMMENT" | grepl("@linksto", pd$text, fixed = TRUE)), "id"],
     function(parent) {
+      rows <- subtree_rows(parent)
       rbind(
         pd[pd$id == parent, ],
-        get_children(pd = pd, parent = parent)
+        if (length(rows)) pd[rows, ]
       )
     }
   )
@@ -113,15 +115,37 @@ extract_calls <- function(pd) {
 #' @keywords internal
 #' @noRd
 get_children <- function(pd, parent) {
-  idx_children <- abs(pd$parent) == parent
-  children <- pd[idx_children, ]
-  if (nrow(children) == 0) {
+  if (!isTRUE(parent > 0)) {
     return(NULL)
   }
-
-  if (parent > 0) {
-    do.call(rbind, c(list(children), lapply(children$id, get_children, pd = pd)))
+  rows <- pd_subtree_rows(pd)(parent)
+  if (length(rows) == 0) {
+    return(NULL)
   }
+  pd[rows, ]
+}
+
+#' Index the parse data by parent so that a subtree is found in linear time
+#'
+#' @return A function of a node `id` that returns the row numbers of all nodes below it, in the same
+#' order as a recursive search: the direct children (in `pd` order), then the subtree of each child.
+#' @keywords internal
+#' @noRd
+pd_subtree_rows <- function(pd) {
+  parents <- as.integer(abs(pd$parent))
+  ids <- as.integer(pd$id)
+  n_children <- tabulate(parents + 1L, nbins = max(0L, parents, ids, na.rm = TRUE) + 1L)
+  offset <- cumsum(n_children) - n_children
+  ordered <- order(parents, method = "radix")
+  walk <- function(parent) {
+    n <- n_children[parent + 1L]
+    if (is.na(n) || n == 0) {
+      return(NULL)
+    }
+    rows <- ordered[offset[parent + 1L] + seq_len(n)]
+    list(rows, lapply(ids[rows], walk))
+  }
+  function(parent) unlist(walk(parent), use.names = FALSE)
 }
 
 #' Fixes edge case of comments being shifted to the next call.
